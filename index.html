@@ -1,1 +1,420 @@
-# Target1000
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>英熟語4択アプリ 301〜400</title>
+<style>
+  :root{
+    --bg:#f4f6fb; --card:#fff; --text:#222; --sub:#667; --main:#4a6cf7;
+    --ok:#2e9e5b; --ng:#e0453a; --border:#dde1ec; --warn:#f08c2e;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#14161c; --card:#1e2129; --text:#eceef3; --sub:#9aa0b0; --border:#333846; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;background:var(--bg);color:var(--text);}
+  .wrap{max-width:560px;margin:0 auto;padding:16px;}
+  h1{font-size:20px;text-align:center;margin:12px 0 4px}
+  .card{background:var(--card);border-radius:16px;padding:20px;box-shadow:0 2px 10px rgba(0,0,0,.08);margin-top:14px}
+  .sub{color:var(--sub);font-size:13px}
+  .btn{display:block;width:100%;padding:14px;border:1px solid var(--border);background:var(--card);color:var(--text);
+       border-radius:12px;font-size:16px;margin-top:10px;cursor:pointer;text-align:left}
+  .btn:active{transform:scale(.98)}
+  .btn.primary{background:var(--main);color:#fff;border:none;text-align:center;font-weight:bold}
+  .btn.review{background:var(--warn);color:#fff;border:none;text-align:center;font-weight:bold}
+  .btn.center{text-align:center}
+  .btn.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+  .btn.ng{background:var(--ng);color:#fff;border-color:var(--ng)}
+  .btn.small{font-size:13px;padding:10px}
+  .btn:disabled{cursor:default}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .chip{padding:8px 12px;border:1px solid var(--border);border-radius:20px;cursor:pointer;font-size:14px;background:var(--card)}
+  .chip.on{background:var(--main);color:#fff;border-color:var(--main)}
+  .word{font-size:28px;font-weight:bold;text-align:center;margin:16px 0 8px;overflow-wrap:anywhere}
+  .num{text-align:center}
+  .bar{height:8px;background:var(--border);border-radius:4px;overflow:hidden;margin-bottom:8px}
+  .bar>div{height:100%;background:var(--main);width:0;transition:width .3s}
+  .top{display:flex;justify-content:space-between;font-size:14px;color:var(--sub)}
+  .score{font-size:48px;font-weight:bold;text-align:center;margin:10px 0}
+  .row{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--border);font-size:15px}
+  .row b{flex:0 0 46%;overflow-wrap:anywhere}
+  .row span{text-align:right}
+  .hidden{display:none}
+  .feedback{text-align:center;font-weight:bold;margin-top:12px;min-height:24px}
+  .reviewBox{margin-top:22px;padding-top:16px;border-top:1px dashed var(--border)}
+  .badge{display:inline-block;background:var(--ng);color:#fff;border-radius:10px;padding:1px 9px;font-size:13px;margin-left:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>英熟語4択アプリ</h1>
+  <div class="num sub">熟語番号 301〜400</div>
+
+  <!-- スタート画面 -->
+  <div id="start" class="card">
+    <div><b>出題範囲</b></div>
+    <div class="chips" id="rangeChips"></div>
+    <div style="margin-top:18px"><b>出題形式</b></div>
+    <div class="chips" id="dirChips"></div>
+    <div style="margin-top:18px"><b>順番</b></div>
+    <div class="chips" id="orderChips"></div>
+    <button class="btn primary" id="startBtn" style="margin-top:22px">スタート</button>
+
+    <!-- 間違えた問題の復習（最初の画面から） -->
+    <div class="reviewBox">
+      <div><b>間違えた問題の復習</b><span class="badge hidden" id="wrongBadge">0</span></div>
+      <div class="sub" id="reviewInfo" style="margin-top:4px"></div>
+      <button class="btn review" id="reviewBtn">間違えた問題だけ復習する</button>
+      <button class="btn center small" id="showListBtn">間違いリストを見る</button>
+      <div id="wrongListStart" class="hidden" style="margin-top:8px"></div>
+      <button class="btn center small hidden" id="clearBtn">間違いリストをリセット</button>
+    </div>
+  </div>
+
+  <!-- クイズ画面 -->
+  <div id="quiz" class="card hidden">
+    <div class="top"><span id="progress"></span><span id="scoreNow"></span></div>
+    <div class="bar"><div id="barIn"></div></div>
+    <div class="num sub" id="qnum"></div>
+    <div class="word" id="qword"></div>
+    <div id="choices"></div>
+    <div class="feedback" id="feedback"></div>
+    <button class="btn primary hidden" id="nextBtn">次へ</button>
+    <button class="btn center small" id="quitBtn" style="margin-top:16px">やめる</button>
+  </div>
+
+  <!-- 結果画面 -->
+  <div id="result" class="card hidden">
+    <div class="sub" style="text-align:center">結果</div>
+    <div class="score" id="finalScore"></div>
+    <div class="sub" style="text-align:center" id="finalRate"></div>
+    <div id="wrongList" style="margin-top:16px"></div>
+    <button class="btn primary" id="retryWrongBtn">間違えた問題だけやり直す</button>
+    <button class="btn center" id="backBtn">トップに戻る</button>
+  </div>
+</div>
+
+<script>
+// [番号, 熟語, [選択肢1,2,3,4], 正解(1〜4)]
+const WORDS = [
+[301,"stand out",["起こる","際立つ","始まる","死ぬ"],2],
+[302,"stick out",["突き出る","先に行く","道に迷う","起きている"],1],
+[303,"cling to ~",["〜にくっつく","〜を選ぶ","〜を中止する","〜を始める"],1],
+[304,"stick to ~",["（計画などを）提出する","（病気など）から回復する","（人）を制止する","（主義・決定などを）堅持する"],4],
+[305,"count on [upon] ~",["〜を主張する","〜に頼る","〜を（どれにするか）決める","〜に集中する"],2],
+[306,"rest on [upon] ~",["〜に寄りかかる","〜を熟考する","〜に基づく","〜を思いつく"],3],
+[307,"look out (for ~)",["（〜を）擁護する","（〜を）切り詰める","（〜に）気をつける","（〜を）楽しみに待つ"],3],
+[308,"watch out (for ~)",["（〜などで）間に合わせる","（〜に）かかる","（〜に）気をつける","（〜を）手放す"],3],
+[309,"hand over ~",["〜を引き渡す","〜を指摘する","〜から回収する","〜を実行する"],1],
+[310,"turn over (~)",["〜を引き渡す","（車が）〜をひく","〜をかぶせる","〜にさかのぼる"],1],
+[311,"date back to ~",["〜を確認する","〜にさかのぼる","〜を救援する","〜にけちをつける"],2],
+[312,"date from ~",["〜から始まる","〜を延期する","〜にある","〜を提出する"],1],
+[313,"put aside ~",["〜を引き渡す","〜をわきに置く","〜を理解する","〜を立てる"],2],
+[314,"set aside ~",["〜に属する","〜にある","〜を蓄える","〜を専門にする"],3],
+[315,"sit up",["（寝た状態から）上半身を起こす","（成績などが）突き出る","（病気などから）回復する","死ぬ"],1],
+[316,"stay up",["（寝ないで）起きている","（物事が）始まる","（夢などが）実現する","（服装などが）際立つ"],1],
+[317,"hold back ~",["〜を制止する","〜にさかのぼる","〜に屈する","〜にある"],1],
+[318,"keep back ~",["（姿勢などを）保持する","（心の中などに）ある","（真相などを）隠す","（選択肢などを）選ぶ"],3],
+[319,"feel sorry for ~",["〜を誇りに思う","〜にとって不可欠である","〜を気の毒に思う","〜に加担する"],3],
+[320,"take [have] pity on ~",["〜に同情する","〜に属する","〜にとって不可欠である","〜を誇りに思う"],1],
+[321,"sympathize with ~",["〜を受ける","〜に同情する","〜を処理する","〜と競争する"],2],
+[322,"take pride in ~",["〜に参加する","〜を誇りに思う","〜をからかう","〜を利用する"],2],
+[323,"pride oneself on ~",["〜を誇りに思う","〜にとって不可欠である","〜に同情する","〜に屈する"],1],
+[324,"surrender to ~",["〜を誇りに思う","〜を気の毒に思う","〜に屈する","〜にとって不可欠である"],3],
+[325,"yield to ~",["〜を手に入れる","〜を提出する","〜を中止する","〜に屈する"],4],
+[326,"be essential to ~",["〜の犠牲になる","〜に屈する","〜にとって不可欠である","〜に等しい"],3],
+[327,"be indispensable to [for] ~",["〜に屈する","〜に等しい","〜に同情する","〜にとって不可欠である"],4],
+[328,"be equal to ~",["〜を気の毒に思う","〜に屈する","〜にとって不可欠である","〜に等しい"],4],
+[329,"be equivalent to ~",["〜に等しい","〜を誇りに思う","〜に同情する","〜にとって不可欠である"],1],
+[330,"be apt to do",["…しがちである","…することになっている","…しようと狙っている","やむなく…する"],1],
+[331,"be inclined to do",["自由に…できる","…する傾向がある","…してもかまわない","今にも…しようとしている"],2],
+[332,"in a sense",["詳細に","ある意味では","ひそかに","実際には"],2],
+[333,"in a way",["ある意味では","とにかく","近くで","それどころか"],1],
+[334,"first of all",["近ごろは","今までのところ","常に","まず第一に"],4],
+[335,"in the first place",["とりわけ","ひと目で","今のところは","まず第一に"],4],
+[336,"back and forth",["逆さまに","行ったり来たり","とりわけ","無作為に"],2],
+[337,"up and down",["全体的には","行ったり来たり","現在は","その時"],2],
+[338,"at present",["全体的には","間もなく","ときどき","現在は"],4],
+[339,"at the moment",["とにかく","全体的には","ときどき","現在は"],4],
+[340,"in a word",["現在は","偶然に","とにかく","要するに"],4],
+[341,"in short",["すぐに","つまり","特に","一部には"],2],
+[342,"generally speaking",["確かに","一般的に言えば","いわば","さらに悪いことに"],2],
+[343,"on the whole",["とにかく","徐々に","永久に","全体的には"],4],
+[344,"all in all",["全体的には","突然に","とにかく","全然〜ない"],1],
+[345,"in principle",["行ったり来たり","ぜひとも","全体的には","理論的に（は）"],4],
+[346,"in theory",["実際には","順調で","全部で","理論上は"],4],
+[347,"at all cost(s) [any cost]",["全体的には","理論上は","ぜひとも","全然〜ない"],3],
+[348,"by all means",["結構です","間もなく","徐々に","ぜひとも"],4],
+[349,"as it were",["いわば","さらに","全体として","理論的に（は）"],1],
+[350,"so to speak [say]",["概して","手短に言えば","いわば","ぜひとも"],3],
+[351,"for one's (own) part",["くつろいで","〜が驚いたことには","〜としては","警戒して"],3],
+[352,"on one's part",["〜の側での","（すべて）自分1人で","〜の資格で","（人）に都合がよい"],1],
+[353,"for the present",["当分の間（は）","全体的には","すぐ近くに","理論上は"],1],
+[354,"for the time being",["当分の間（は）","前もって","偶然に","とにかく"],1],
+[355,"close [near] at hand",["（距離・時間的に）すぐ近くに","（自分の）手に持って","理論的に","差し当たり"],1],
+[356,"(just) around the corner",["現在は","（距離・時間的に）すぐ近くに","（長い期間を置いて）突然に","ときどき"],2],
+[357,"for all ~",["〜のために","〜に関しては","〜は言うまでもなく","〜にもかかわらず"],4],
+[358,"with all ~",["〜は言うまでもなく","〜のために","〜について言えば","〜にもかかわらず"],4],
+[359,"as for ~",["〜のために","〜について言えば","〜は言うまでもなく","〜にもかかわらず"],2],
+[360,"as to ~",["〜のために（は）","〜に関して（は）","〜は言うまでもなく","〜にもかかわらず"],2],
+[361,"not to mention ~",["〜のために","〜に関しては","〜は言うまでもなく","〜にもかかわらず"],3],
+[362,"to say nothing of ~",["〜は言うまでもなく","〜のために","〜と比べると","〜ではなく"],1],
+[363,"be dependent on [upon] ~",["〜に依存している","〜ができる","〜にうんざりしている","〜に責任がある"],1],
+[364,"be independent of ~",["〜から構成されている","〜に依存している","〜に基づいている","〜から独立している"],4],
+[365,"in order",["故障して","整頓されて","時代遅れの","人前で"],2],
+[366,"out of order",["落ち着かないで","故障して","実際には","時代遅れの"],2],
+[367,"look down on [upon] ~",["〜を我慢する","〜を見失う","〜に遅れずについていく","〜を見下す"],4],
+[368,"look up to ~",["〜に遅れずについていく","〜を見かける","〜を擁護する","〜を尊敬する"],4],
+[369,"do with ~",["〜に同情する","〜に一致する","〜をすませた","〜と競争する"],3],
+[370,"do without (~)",["（〜を）通り過ぎる","〜を慣らす","（〜）なしですます","（〜を）解散する"],3],
+[371,"in [within] sight",["人前で","故障して","見えて","時代遅れの"],3],
+[372,"out of sight",["整頓されて","最新（式）の","理論上は","見えなくて"],4],
+[373,"at (one's) ease",["くつろいで","故障して","視界から消えて","すぐ近くに"],1],
+[374,"ill at ease",["不安で","くつろいで","順調で","時代遅れの"],1],
+[375,"act on [upon] ~",["（人）を一時解雇する","〜をよく考える","〜に取り組む","〜を脇に置く"],3],
+[376,"break in (~)",["（時などが）たつ","〜を押しつぶす","（相手に）伝わる","押し入る"],4],
+[377,"break out",["（音楽などの）人気が出る","死ぬ","（汗・吹き出物などが）出る","持ちこたえる"],3],
+[378,"break up (~)",["（〜に）電話をかける","（人が）別れる","（〜に）偶然出会う","〜を配る"],2],
+[379,"call for ~",["〜から成り立っている","（物・事）に関心を持つ","〜に終わる","（人）を迎えに行く"],4],
+[380,"call on [upon] ~",["（病気）から回復する","（人）を雇う","〜に一致する","〜に要求する"],4],
+[381,"come across (~)",["（考えなどが）（相手に）伝わる","（〜に）現れる","（〜を）差し出す","成長する"],1],
+[382,"come to (~)",["（人が）別れる","（時などが）たつ","意識を回復する","〜を配る"],3],
+[383,"give out (~)",["〜を持ち上げる","〜を配る","〜を支持する","（状況などが）続く"],2],
+[384,"go by (~)",["（食事など）を配る","（時などが）たつ","〜を常食にする","〜に達する"],2],
+[385,"go off",["突き出る","死ぬ","出かける","起きている"],3],
+[386,"go on (~)",["約束する","（人が）別れる","（機械などが）止まる","（旅行など）に出かける"],4],
+[387,"go out",["出かける","傍観する","（事実として）生き続ける","定住する"],1],
+[388,"go over ~",["〜を覆う","〜を理解する","〜に詳細に目を通す","〜を消す"],3],
+[389,"go with ~",["〜を取る","〜を調べる","〜に詳細に目を通す","〜と付き合う"],4],
+[390,"hold out (~)",["（希望など）を抱かせる","（〜）になる","（スイッチなど）をつける","（声など）を発する"],1],
+[391,"hold up (~)",["〜を構成する","〜の目を覚ます","（人）を別れさせる","〜に強盗に入る"],4],
+[392,"live on (~)",["（〜を）脱ぐ","生き続ける","（〜に）取り組む","目が覚める"],2],
+[393,"look to ~",["〜を雇う","〜を消す","〜のほうを見る","〜にふける"],3],
+[394,"look up ~",["（人）を雇う","（人）を訪ねる","（話を聞いて）〜を理解する","〜を取り入れる"],2],
+[395,"put out ~",["（書類など）に詳細に目を通す","〜を出す","（人）を訪ねる","〜に作用する"],2],
+[396,"settle down",["死ぬ","起こる","目立つ","（腰を据えて）始める"],4],
+[397,"stand by (~)",["〜を擁護する","生き続ける","（人が）別れる","〜を併設する"],1],
+[398,"stand for ~",["〜を意味する","〜と文通する","〜に似ている","〜のほうへ進む"],1],
+[399,"take in ~",["〜を調べる","〜を扶養する","〜を見物する","〜を一時解雇する"],3],
+[400,"take on ~",["〜を引き受ける","〜を却下する","〜の略である","〜のほうへ進む"],1]
+].map(w => ({num:w[0], word:w[1], choices:w[2], ans:w[3]-1}));
+
+const RANGES = [
+  {label:"301〜400（全部）", from:301, to:400},
+  {label:"301〜325", from:301, to:325},
+  {label:"326〜350", from:326, to:350},
+  {label:"351〜375", from:351, to:375},
+  {label:"376〜400", from:376, to:400},
+];
+const DIRS = [
+  {label:"熟語 → 日本語", v:"e2j"},
+  {label:"日本語 → 熟語", v:"j2e"},
+];
+const ORDERS = [
+  {label:"ランダム", v:"random"},
+  {label:"番号順", v:"seq"},
+];
+
+const KEY = "idiom301_wrongs_v2";   // 間違えた問題の番号（累積・端末に保存）
+
+let sel = {range:0, dir:0, order:0};
+let questions = [], idx = 0, score = 0, wrongs = [], answered = false;
+
+const $ = id => document.getElementById(id);
+const shuffle = a => { a = a.slice(); for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; };
+
+/* ===== 保存まわり ===== */
+function loadWrongs(){
+  try{ const v = JSON.parse(localStorage.getItem(KEY)); return Array.isArray(v) ? v : []; }
+  catch(e){ return []; }
+}
+function saveWrongs(arr){
+  try{ localStorage.setItem(KEY, JSON.stringify(arr)); }catch(e){}
+}
+function addWrong(num){
+  const a = loadWrongs();
+  if(!a.includes(num)){ a.push(num); saveWrongs(a); }
+}
+function removeWrong(num){
+  const a = loadWrongs();
+  if(a.includes(num)){ saveWrongs(a.filter(n=>n!==num)); }
+}
+
+/* ===== 画面共通 ===== */
+function buildChips(containerId, items, key){
+  const box = $(containerId); box.innerHTML = "";
+  items.forEach((it,i)=>{
+    const d = document.createElement("div");
+    d.className = "chip" + (sel[key]===i ? " on":"");
+    d.textContent = it.label;
+    d.onclick = ()=>{ sel[key]=i; buildChips(containerId, items, key); };
+    box.appendChild(d);
+  });
+}
+function show(id){ ["start","quiz","result"].forEach(x=>$(x).classList.toggle("hidden", x!==id)); window.scrollTo(0,0); }
+
+function updateReviewArea(){
+  const nums = loadWrongs();
+  const list = WORDS.filter(w=>nums.includes(w.num));
+  const n = list.length;
+  const badge = $("wrongBadge");
+  const btn = $("reviewBtn");
+  const info = $("reviewInfo");
+  badge.textContent = n;
+  badge.classList.toggle("hidden", n===0);
+  if(n>0){
+    btn.disabled = false; btn.style.opacity = 1;
+    btn.textContent = `間違えた ${n}問 だけ復習する`;
+    info.textContent = "復習で正解するとリストから消えます。";
+    $("showListBtn").classList.remove("hidden");
+  } else {
+    btn.disabled = true; btn.style.opacity = .45;
+    btn.textContent = "間違えた問題はありません";
+    info.textContent = "問題を間違えると、ここに自動で溜まります。";
+    $("showListBtn").classList.add("hidden");
+  }
+  // リスト表示は閉じておく
+  $("wrongListStart").classList.add("hidden");
+  $("clearBtn").classList.add("hidden");
+  $("showListBtn").textContent = "間違いリストを見る";
+}
+
+function toggleList(){
+  const box = $("wrongListStart");
+  const open = box.classList.contains("hidden");
+  if(open){
+    const nums = loadWrongs();
+    const list = WORDS.filter(w=>nums.includes(w.num)).sort((a,b)=>a.num-b.num);
+    box.innerHTML = list.map(w=>`<div class="row"><b>${w.num}. ${w.word}</b><span>${w.choices[w.ans]}</span></div>`).join("");
+    box.classList.remove("hidden");
+    $("clearBtn").classList.remove("hidden");
+    $("showListBtn").textContent = "間違いリストを閉じる";
+  } else {
+    box.classList.add("hidden");
+    $("clearBtn").classList.add("hidden");
+    $("showListBtn").textContent = "間違いリストを見る";
+  }
+}
+
+function initStart(){
+  buildChips("rangeChips", RANGES, "range");
+  buildChips("dirChips", DIRS, "dir");
+  buildChips("orderChips", ORDERS, "order");
+  updateReviewArea();
+  show("start");
+}
+
+/* ===== クイズ ===== */
+function startQuiz(list){
+  const dir = DIRS[sel.dir].v;
+  questions = (sel.order===0 ? shuffle(list) : list.slice().sort((a,b)=>a.num-b.num)).map(w=>({...w, dir}));
+  idx = 0; score = 0; wrongs = [];
+  show("quiz");
+  renderQ();
+}
+
+function renderQ(){
+  answered = false;
+  const q = questions[idx];
+  $("progress").textContent = `${idx+1} / ${questions.length}`;
+  $("scoreNow").textContent = `正解 ${score}`;
+  $("barIn").style.width = (idx/questions.length*100) + "%";
+  $("qnum").textContent = `No.${q.num}`;
+  $("feedback").textContent = "";
+  $("nextBtn").classList.add("hidden");
+
+  let prompt, options;
+  if(q.dir==="e2j"){
+    prompt = q.word;
+    options = q.choices.map((c,i)=>({text:c, ok:i===q.ans}));
+  } else {
+    prompt = q.choices[q.ans];
+    // 同じ意味の別熟語が選択肢に混ざらないよう除外
+    const dummies = shuffle(WORDS.filter(w=>w.num!==q.num && w.choices[w.ans]!==prompt)).slice(0,3);
+    options = [{text:q.word, ok:true}, ...dummies.map(d=>({text:d.word, ok:false}))];
+  }
+  options = shuffle(options);
+  $("qword").textContent = prompt;
+  $("qword").style.fontSize = q.dir==="e2j" ? "28px" : "22px";
+
+  const box = $("choices"); box.innerHTML = "";
+  options.forEach((o,i)=>{
+    const b = document.createElement("button");
+    b.className = "btn";
+    b.textContent = `${i+1}. ${o.text}`;
+    b.onclick = ()=>choose(b, o.ok, options, box);
+    box.appendChild(b);
+  });
+}
+
+function choose(btn, ok, options, box){
+  if(answered) return;
+  answered = true;
+  const q = questions[idx];
+  const btns = box.querySelectorAll(".btn");
+  btns.forEach((b,i)=>{ b.disabled = true; if(options[i].ok) b.classList.add("ok"); });
+  if(ok){
+    score++;
+    removeWrong(q.num);            // 正解したら間違いリストから外す
+    $("feedback").textContent = "⭕ 正解！";
+    $("feedback").style.color = "var(--ok)";
+  } else {
+    btn.classList.add("ng");
+    wrongs.push(q);
+    addWrong(q.num);               // 間違えたら即リストに追加（途中でやめても残る）
+    $("feedback").textContent = q.dir==="e2j"
+      ? `❌ 不正解　正解：${q.choices[q.ans]}`
+      : `❌ 不正解　正解：${q.word}`;
+    $("feedback").style.color = "var(--ng)";
+  }
+  $("scoreNow").textContent = `正解 ${score}`;
+  const nb = $("nextBtn");
+  nb.textContent = idx+1 < questions.length ? "次へ" : "結果を見る";
+  nb.classList.remove("hidden");
+}
+
+function next(){
+  idx++;
+  if(idx < questions.length) renderQ();
+  else finish();
+}
+
+function finish(){
+  $("barIn").style.width = "100%";
+  $("finalScore").textContent = `${score} / ${questions.length}`;
+  $("finalRate").textContent = `正答率 ${Math.round(score/questions.length*100)}%`;
+  const wl = $("wrongList");
+  if(wrongs.length){
+    wl.innerHTML = "<b>間違えた熟語</b>" + wrongs.map(w=>`<div class="row"><b>${w.num}. ${w.word}</b><span>${w.choices[w.ans]}</span></div>`).join("");
+    $("retryWrongBtn").classList.remove("hidden");
+  } else {
+    wl.innerHTML = '<div style="text-align:center;font-weight:bold">全問正解！🎉</div>';
+    $("retryWrongBtn").classList.add("hidden");
+  }
+  show("result");
+}
+
+/* ===== ボタン ===== */
+$("startBtn").onclick = ()=>{
+  const r = RANGES[sel.range];
+  startQuiz(WORDS.filter(w=>w.num>=r.from && w.num<=r.to));
+};
+$("reviewBtn").onclick = ()=>{
+  const nums = loadWrongs();
+  const list = WORDS.filter(w=>nums.includes(w.num));
+  if(list.length) startQuiz(list);
+};
+$("showListBtn").onclick = toggleList;
+$("clearBtn").onclick = ()=>{
+  if(confirm("間違いリストを全部消しますか？")){ saveWrongs([]); updateReviewArea(); }
+};
+$("nextBtn").onclick = next;
+$("quitBtn").onclick = ()=>{ if(confirm("途中でやめますか？")) initStart(); };
+$("retryWrongBtn").onclick = ()=>startQuiz(wrongs.slice());
+$("backBtn").onclick = initStart;
+
+initStart();
+</script>
+</body>
+</html>
